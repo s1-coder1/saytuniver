@@ -1,5 +1,22 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, set, get, update, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
 (function () {
   "use strict";
+
+  var firebaseConfig = {
+    apiKey: "AIzaSyB7yJdjrAfuKkrSxBZjHNSlR4OLJ8EKlLw",
+    authDomain: "univer-dcd1a.firebaseapp.com",
+    databaseURL: "https://univer-dcd1a-default-rtdb.firebaseio.com",
+    projectId: "univer-dcd1a",
+    storageBucket: "univer-dcd1a.firebasestorage.app",
+    messagingSenderId: "547644156056",
+    appId: "1:547644156056:web:730fd004f5b29281e648ed",
+    measurementId: "G-XCV3FWSGJQ"
+  };
+
+  var firebaseApp = initializeApp(firebaseConfig);
+  var rtdb = getDatabase(firebaseApp);
 
   var currentUser = null;
   var authMode = "login";
@@ -110,7 +127,7 @@
     "Заполните сведения для реестра":"Reyestr uchun maʼlumotlarni toʻldiring",
     "Выбрать фотографию":"Surat tanlash",
     "Поддерживаемое браузером изображение, до 20 МБ":"Brauzer qoʻllaydigan rasm, 20 MB gacha",
-    "Данные защищённо сохраняются на сервере и доступны после входа в систему.":"Maʼlumotlar serverda xavfsiz saqlanadi va tizimga kirgandan soʻng ochiladi.",
+    "Данные защищённо сохраняются на сервере и доступны после входа в систему.":"Maʼlumotlar Firebase bulut bazasida saqlanadi va tizimga kirgandan soʻng ochiladi.",
     "Система учёта студентов · Для служебного использования":"Talabalarni hisobga olish tizimi · Xizmatda foydalanish uchun",
     "Выберите факультет":"Fakultetni tanlang",
     "Выберите группу":"Guruhni tanlang",
@@ -195,7 +212,7 @@
     "группы тьютора (":"tyutor guruhlari (",
     "Группы тьютора (":"Tyutor guruhlari (",
     "Фото":"Surat",
-    "Данные сохраняются только в памяти этого браузера (localStorage) и никуда не отправляются.":"Maʼlumotlar faqat shu brauzer xotirasida (localStorage) saqlanadi va hech qayoqqa yuborilmaydi.",
+    "Данные сохраняются в облачной базе Firebase Realtime Database и синхронизируются между устройствами.":"Maʼlumotlar Firebase Realtime Database bulut bazasida saqlanadi va qurilmalar oʻrtasida sinxronlanadi.",
     "Неверный логин или пароль.":"Login yoki parol notoʻgʻri.",
     "Аккаунт ожидает подтверждения администратора.":"Akkaunt administrator tasdiqlashini kutmoqda.",
     "Заявка на регистрацию отправлена. Дождитесь подтверждения администратора.":"Roʻyxatdan oʻtish uchun ariza yuborildi. Administrator tasdiqlashini kuting.",
@@ -212,7 +229,7 @@
     "Факультет удалён":"Fakultet oʻchirildi",
     "Эта группа не назначена вам.":"Bu guruh sizga biriktirilmagan.",
     "Этот студент не относится к вашим группам.":"Bu talaba sizning guruhlaringizga tegishli emas.",
-    "Не удалось сохранить данные: память браузера (localStorage) заполнена. Удалите лишние фото или вложения.":"Maʼlumotni saqlab boʻlmadi: brauzer xotirasi (localStorage) toʻldi. Ortiqcha surat yoki fayllarni oʻchiring.",
+    "Не удалось сохранить данные в Firebase. Проверьте правила доступа базы и размер файла.":"Maʼlumotni Firebase'ga saqlab boʻlmadi. Baza qoidalari va fayl hajmini tekshiring.",
     "Сохранить":"Saqlash"
   };
 
@@ -223,7 +240,7 @@
       var sourceKeys = Object.keys(languageMap).sort(function (a, b) { return b.length - a.length; });
       for (var index = 0; index < sourceKeys.length; index += 1) {
         if ((sourceKeys[index].endsWith(" ") || sourceKeys[index].endsWith("(")) && text.indexOf(sourceKeys[index]) === 0) {
-          return languageMap[sourceKeys[index]]+text.slice(sourceKeys[index].length);
+          return languageMap[sourceKeys[index]] + text.slice(sourceKeys[index].length);
         }
       }
       return text;
@@ -235,7 +252,7 @@
       for (var translatedIndex = 0; translatedIndex < translatedKeys.length; translatedIndex += 1) {
         var translated = languageMap[translatedKeys[translatedIndex]];
         if ((translated.endsWith(" ") || translated.endsWith("(")) && text.indexOf(translated) === 0) {
-          return translatedKeys[translatedIndex]+text.slice(translated.length);
+          return translatedKeys[translatedIndex] + text.slice(translated.length);
         }
       }
     }
@@ -251,7 +268,7 @@
     }
     if (root.nodeType !== 1 && root.nodeType !== 9) return;
     if (root.nodeType === 1) {
-      ["placeholder","title","aria-label"].forEach(function (name) {
+      ["placeholder", "title", "aria-label"].forEach(function (name) {
         if (root.hasAttribute(name)) {
           var value = root.getAttribute(name);
           var localizedValue = localizedText(value);
@@ -299,19 +316,17 @@
   } catch (error) {
     language = "ru";
     darkTheme = false;
-    console.warn("Could not read saved display preferences.", error);
   }
 
   document.getElementById("languageToggle").addEventListener("click", function () {
     language = language === "ru" ? "uz" : "ru";
-    try { localStorage.setItem("student-registry-language", language); }
-    catch (error) { console.warn("Could not save the selected language.", error); }
+    try { localStorage.setItem("student-registry-language", language); } catch (e) {}
     applyPreferences();
   });
+
   document.getElementById("themeToggle").addEventListener("click", function () {
     darkTheme = !darkTheme;
-    try { localStorage.setItem("student-registry-theme", darkTheme ? "dark" : "light"); }
-    catch (error) { console.warn("Could not save the selected theme.", error); }
+    try { localStorage.setItem("student-registry-theme", darkTheme ? "dark" : "light"); } catch (e) {}
     applyPreferences();
   });
 
@@ -321,7 +336,7 @@
       else mutation.addedNodes.forEach(localizeTree);
     });
   });
-  languageObserver.observe(document.body, {subtree:true,childList:true,characterData:true});
+  languageObserver.observe(document.body, { subtree: true, childList: true, characterData: true });
 
   var authView = document.getElementById("authView");
   var appView = document.getElementById("appView");
@@ -330,13 +345,13 @@
 
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function (char) {
-      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char];
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
     });
   }
 
   function imageMarkup(source, fallback, alt) {
     return source
-      ? '<img src="'+escapeHtml(source)+'" alt="'+escapeHtml(alt || "")+'" data-fallback="'+escapeHtml(fallback)+'">'
+      ? '<img src="' + escapeHtml(source) + '" alt="' + escapeHtml(alt || "") + '" data-fallback="' + escapeHtml(fallback) + '">'
       : escapeHtml(fallback);
   }
 
@@ -347,14 +362,11 @@
     }
   }, true);
 
-  /* ===== Lokal "backend": barcha ma'lumotlar faqat brauzer localStorage'ida =====
-     Hech qanday tarmoq so'rovi yuborilmaydi. api() funksiyasi eski server
-     marshrutlarini (/api/...) brauzer ichida bajaradi. */
-  var DB_KEY = "student-registry-db-v1";
+  /* ===== Firebase Realtime Database qatlami ===== */
   var SESSION_KEY = "student-registry-session-v1";
   var SESSION_TTL_MS = 12 * 60 * 60 * 1000;
   var MAIN_ADMIN_LOGIN = "admin";
-  var MAIN_ADMIN_PASSWORD = "Admin12345";
+  var MAIN_ADMIN_PASSWORD = "Password123";
 
   var SHA_K = [];
   var SHA_H0 = [];
@@ -445,33 +457,139 @@
     return { users: [], tutorGroups: [], students: [], faculties: [], violations: [] };
   }
 
-  var memoryDb = null;
-  function loadDb() {
-    var db = null;
-    try {
-      var raw = localStorage.getItem(DB_KEY);
-      if (raw) db = JSON.parse(raw);
-    } catch (error) {
-      console.warn("Saqlangan maʼlumotni oʻqib boʻlmadi, yangi baza yaratiladi.", error);
-    }
-    if (!db && memoryDb) db = JSON.parse(JSON.stringify(memoryDb));
-    if (!db || typeof db !== "object") db = emptyDb();
-    ["users", "tutorGroups", "students", "faculties", "violations"].forEach(function (key) {
-      if (!Array.isArray(db[key])) db[key] = [];
-    });
-    if (!db.users.some(function (user) { return user.role === "main_admin"; })) {
-      db.users.push(makeUser(MAIN_ADMIN_LOGIN, "Bosh administrator", MAIN_ADMIN_PASSWORD, "main_admin", "qalqon", true));
-      saveDb(db);
-    }
-    return db;
+  function mapToArray(node) {
+    if (!node || typeof node !== "object") return [];
+    if (Array.isArray(node)) return node.filter(Boolean);
+    return Object.keys(node).map(function (key) {
+      var item = node[key];
+      if (item && typeof item === "object" && !item.id) {
+        return Object.assign({ id: key }, item);
+      }
+      return item;
+    }).filter(Boolean);
   }
 
-  function saveDb(db) {
-    memoryDb = JSON.parse(JSON.stringify(db));
+  var cachedDb = emptyDb();
+  var dbReadyPromise = null;
+
+  async function ensureSeedMainAdmin() {
+    var snap = await get(ref(rtdb, "users"));
+    var val = snap.val();
+    var list = mapToArray(val);
+    var hasMain = list.some(function (u) { return u.role === "main_admin"; });
+    if (!hasMain) {
+      var adminUser = makeUser(MAIN_ADMIN_LOGIN, "Главный администратор", MAIN_ADMIN_PASSWORD, "main_admin", "qalqon", true);
+      await set(ref(rtdb, "users/" + adminUser.id), adminUser);
+    }
+  }
+
+  function syncFromSnapshot(val) {
+    var raw = val && typeof val === "object" ? val : {};
+    var facultiesArr = mapToArray(raw.faculties).map(function (f) {
+      return Object.assign({}, f, { groups: mapToArray(f.groups) });
+    });
+    cachedDb = {
+      users: mapToArray(raw.users),
+      tutorGroups: mapToArray(raw.tutorGroups),
+      students: mapToArray(raw.students),
+      faculties: facultiesArr,
+      violations: mapToArray(raw.violations)
+    };
+  }
+
+  function initRealtimeSync() {
+    if (dbReadyPromise) return dbReadyPromise;
+    dbReadyPromise = new Promise(function (resolve) {
+      var resolved = false;
+      onValue(ref(rtdb), async function (snap) {
+        var val = snap.val();
+        var listUsers = mapToArray(val && val.users);
+        if (!listUsers.some(function (u) { return u.role === "main_admin"; })) {
+          try {
+            await ensureSeedMainAdmin();
+            return;
+          } catch (e) {
+            console.warn("Seed admin error:", e);
+          }
+        }
+        syncFromSnapshot(val);
+        if (!resolved) {
+          resolved = true;
+          resolve();
+        }
+        if (currentUser) {
+          var refreshedUser = findById(cachedDb.users, currentUser.id);
+          if (!refreshedUser || !refreshedUser.active) {
+            currentUser = null;
+            clearSession();
+            authView.hidden = false;
+            appView.hidden = true;
+            showAuth("login");
+          } else {
+            currentUser = userDict(refreshedUser);
+            if (!appView.hidden) {
+              await refreshAll();
+            }
+          }
+        }
+      }, function (err) {
+        console.warn("Realtime listener error:", err);
+        if (!resolved) {
+          resolved = true;
+          resolve();
+        }
+      });
+    });
+    return dbReadyPromise;
+  }
+
+  function loadDb() {
+    return {
+      users: cachedDb.users.slice(),
+      tutorGroups: cachedDb.tutorGroups.slice(),
+      students: cachedDb.students.slice(),
+      faculties: cachedDb.faculties.slice(),
+      violations: cachedDb.violations.slice()
+    };
+  }
+
+  async function saveDb(db) {
     try {
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      var usersObj = {};
+      (db.users || []).forEach(function (u) { usersObj[u.id] = u; });
+
+      var tutorGroupsObj = {};
+      (db.tutorGroups || []).forEach(function (g, idx) {
+        var key = g.id || (g.userId + "_" + idx);
+        tutorGroupsObj[key] = Object.assign({ id: key }, g);
+      });
+
+      var studentsObj = {};
+      (db.students || []).forEach(function (s) { studentsObj[s.id] = s; });
+
+      var facultiesObj = {};
+      (db.faculties || []).forEach(function (f) {
+        var groupsObj = {};
+        (f.groups || []).forEach(function (grp) {
+          var gid = grp.id || ("g_" + Math.random().toString(36).slice(2, 8));
+          groupsObj[gid] = Object.assign({ id: gid }, grp);
+        });
+        facultiesObj[f.id] = Object.assign({}, f, { groups: groupsObj });
+      });
+
+      var violationsObj = {};
+      (db.violations || []).forEach(function (v) { violationsObj[v.id] = v; });
+
+      await Promise.all([
+        set(ref(rtdb, "users"), usersObj),
+        set(ref(rtdb, "tutorGroups"), tutorGroupsObj),
+        set(ref(rtdb, "students"), studentsObj),
+        set(ref(rtdb, "faculties"), facultiesObj),
+        set(ref(rtdb, "violations"), violationsObj)
+      ]);
+      cachedDb = JSON.parse(JSON.stringify(db));
     } catch (error) {
-      throw new Error("Не удалось сохранить данные: память браузера (localStorage) заполнена. Удалите лишние фото или вложения.");
+      throw new Error("Не удалось сохранить данные в Firebase. Проверьте правила доступа базы и размер файла.");
     }
   }
 
@@ -486,15 +604,15 @@
     try {
       var session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
       if (session && session.userId && session.expires > Date.now()) return session;
-    } catch (error) { /* sessiya yoʻq */ }
+    } catch (error) {}
     return null;
   }
   function writeSession(userId) {
     try { localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: userId, expires: Date.now() + SESSION_TTL_MS })); }
-    catch (error) { console.warn("Sessiyani saqlab boʻlmadi.", error); }
+    catch (error) {}
   }
   function clearSession() {
-    try { localStorage.removeItem(SESSION_KEY); } catch (error) { /* eʼtiborsiz */ }
+    try { localStorage.removeItem(SESSION_KEY); } catch (error) {}
   }
   function sessionUser(db) {
     var session = readSession();
@@ -580,11 +698,12 @@
     return result;
   }
 
-  function route(method, fullPath, payload) {
+  async function route(method, fullPath, payload) {
+    await initRealtimeSync();
     var parts = fullPath.split("?");
     var path = parts[0];
     var query = parseQuery(parts[1] || "");
-    var segments = path.split("/").filter(Boolean); // ["api", ...]
+    var segments = path.split("/").filter(Boolean);
     var db = loadDb();
     var user, role, now, id, student, row, i;
 
@@ -690,8 +809,8 @@
         if (username.length < 3 || fullName.length < 2 || password.length < 8) fail("Логин от 3 символов, имя от 2, пароль от 8 символов.");
         if (accountType !== "tutor" && accountType !== "qalqon") fail("Выберите роль: тьютор или Qalqon.");
         if (db.users.some(function (item) { return item.username === username; })) fail("Пользователь с таким логином уже зарегистрирован.");
-        db.users.push(makeUser(username, fullName, password, "user", accountType, false));
-        saveDb(db);
+        var pendingUser = makeUser(username, fullName, password, "user", accountType, false);
+        await set(ref(rtdb, "users/" + pendingUser.id), pendingUser);
         return { message: "Заявка на регистрацию отправлена. Дождитесь подтверждения администратора." };
       }
       if (path === "/api/login") {
@@ -719,8 +838,7 @@
         now = nowIso();
         var created = { id: randomHex(16), studentId: studentId, reporterId: user.id, description: description,
           attachment: attachment, createdAt: now, updatedAt: now };
-        db.violations.push(created);
-        saveDb(db);
+        await set(ref(rtdb, "violations/" + created.id), created);
         return { violation: violationDict(db, created) };
       }
       if (path === "/api/students") {
@@ -729,8 +847,7 @@
         delete newStudent.violations;
         now = nowIso();
         id = randomHex(16);
-        db.students.push({ id: id, data: newStudent, createdAt: now, updatedAt: now });
-        saveDb(db);
+        await set(ref(rtdb, "students/" + id), { id: id, data: newStudent, createdAt: now, updatedAt: now });
         newStudent.id = id;
         return { student: newStudent };
       }
@@ -740,9 +857,8 @@
         if (name.length < 2) fail("Введите название факультета.");
         if (db.faculties.some(function (item) { return item.name.toLowerCase() === name.toLowerCase(); })) fail("Факультет с таким названием уже существует.");
         now = nowIso();
-        var faculty = { id: randomHex(16), name: name, groups: [], createdAt: now, updatedAt: now };
-        db.faculties.push(faculty);
-        saveDb(db);
+        var faculty = { id: randomHex(16), name: name, groups: {}, createdAt: now, updatedAt: now };
+        await set(ref(rtdb, "faculties/" + faculty.id), faculty);
         return { faculty: { id: faculty.id, name: name, groups: [] } };
       }
       fail("Маршрут не найден.");
@@ -763,7 +879,7 @@
         violation.description = editDescription;
         if ("attachment" in payload) violation.attachment = editAttachment;
         violation.updatedAt = nowIso();
-        saveDb(db);
+        await set(ref(rtdb, "violations/" + id), violation);
         return { violation: violationDict(db, violation) };
       }
       if (segments[1] === "students" && segments.length === 3) {
@@ -775,7 +891,7 @@
         payload.id = id;
         student.data = payload;
         student.updatedAt = nowIso();
-        saveDb(db);
+        await set(ref(rtdb, "students/" + id), student);
         return { student: payload };
       }
       if (segments[1] === "faculties" && segments.length === 3) {
@@ -786,11 +902,18 @@
         if (!Array.isArray(payload.groups)) fail("Некорректный список групп.");
         target.groups = payload.groups;
         target.updatedAt = nowIso();
+        var groupsMap = {};
+        payload.groups.forEach(function (grp) {
+          var gid = grp.id || ("g_" + Math.random().toString(36).slice(2, 8));
+          groupsMap[gid] = Object.assign({ id: gid }, grp);
+        });
+        await update(ref(rtdb, "faculties/" + id), { groups: groupsMap, updatedAt: target.updatedAt });
         var names = payload.groups.filter(function (g) { return g && typeof g === "object"; })
           .map(function (g) { return String(g.name || "").trim(); });
         db.tutorGroups = db.tutorGroups.filter(function (item) {
-          return item.faculty !== target.name || names.indexOf(item.group) !== -1; });
-        saveDb(db);
+          return item.faculty !== target.name || names.indexOf(item.group) !== -1;
+        });
+        await saveDb(db);
         return { faculty: { id: id, name: target.name, groups: target.groups } };
       }
       if (segments[1] === "admin" && segments[2] === "users" && segments.length === 5) {
@@ -808,20 +931,20 @@
           account.hash = hashPassword(grantPassword, account.salt);
           account.role = "admin"; account.accountType = "qalqon"; account.active = 1; account.updatedAt = now;
           db.tutorGroups = db.tutorGroups.filter(function (g) { return g.userId !== userId; });
-          saveDb(db);
+          await saveDb(db);
           return { message: "Права администратора выданы, пароль установлен." };
         }
         if (action === "revoke") {
           if (account.role === "main_admin") fail("Нельзя отозвать права главного администратора.");
           account.role = "user"; account.accountType = "qalqon"; account.updatedAt = now;
           db.tutorGroups = db.tutorGroups.filter(function (g) { return g.userId !== userId; });
-          saveDb(db);
+          await saveDb(db);
           return { message: "Права администратора отозваны." };
         }
         if (action === "approve") {
           if (account.role !== "user") fail("Подтвердить можно только обычный аккаунт.");
           account.active = 1; account.updatedAt = now;
-          saveDb(db);
+          await update(ref(rtdb, "users/" + userId), { active: 1, updatedAt: now });
           return { message: "Аккаунт подтверждён." };
         }
         if (action === "groups") {
@@ -841,11 +964,11 @@
             if (chosen.indexOf(key) === -1) chosen.push(key);
           });
           db.tutorGroups = db.tutorGroups.filter(function (g) { return g.userId !== userId; })
-            .concat(chosen.map(function (key) {
+            .concat(chosen.map(function (key, idx) {
               var pair = key.split("\u0000");
-              return { userId: userId, faculty: pair[0], group: pair[1] };
+              return { id: userId + "_" + idx + "_" + Date.now(), userId: userId, faculty: pair[0], group: pair[1] };
             }));
-          saveDb(db);
+          await saveDb(db);
           return { message: "Группы тьютору назначены." };
         }
         if (action === "password") {
@@ -854,7 +977,7 @@
           account.salt = randomHex(16);
           account.hash = hashPassword(newPassword, account.salt);
           account.updatedAt = now;
-          saveDb(db);
+          await update(ref(rtdb, "users/" + userId), { salt: account.salt, hash: account.hash, updatedAt: now });
           return { message: "Пароль пользователя изменён." };
         }
         fail("Неизвестное действие.");
@@ -866,10 +989,8 @@
       if (segments[1] === "violations" && segments.length === 3) {
         requireAdmin(db);
         id = decodeURIComponent(segments[2]);
-        var before = db.violations.length;
-        db.violations = db.violations.filter(function (item) { return item.id !== id; });
-        if (db.violations.length === before) fail("Нарушение не найдено.");
-        saveDb(db);
+        if (!findById(db.violations, id)) fail("Нарушение не найдено.");
+        await remove(ref(rtdb, "violations/" + id));
         return { message: "Нарушение удалено." };
       }
       if (segments[1] === "students" && segments.length === 3) {
@@ -877,8 +998,7 @@
         id = decodeURIComponent(segments[2]);
         if (!findById(db.students, id)) fail("Студент не найден.");
         if (violationCount(db, id)) fail("Сначала удалите нарушения этого студента.");
-        db.students = db.students.filter(function (item) { return item.id !== id; });
-        saveDb(db);
+        await remove(ref(rtdb, "students/" + id));
         return { message: "Студент удалён." };
       }
       if (segments[1] === "faculties" && segments.length === 3) {
@@ -887,9 +1007,9 @@
         var removable = findById(db.faculties, id);
         if (!removable) fail("Факультет не найден.");
         if (db.students.some(function (item) { return item.data.faculty === removable.name; })) fail("Нельзя удалить: на факультете числятся студенты.");
+        await remove(ref(rtdb, "faculties/" + id));
         db.tutorGroups = db.tutorGroups.filter(function (item) { return item.faculty !== removable.name; });
-        db.faculties = db.faculties.filter(function (item) { return item.id !== id; });
-        saveDb(db);
+        await saveDb(db);
         return { message: "Факультет удалён." };
       }
       fail("Маршрут не найден.");
@@ -905,10 +1025,7 @@
     if (options.body && typeof options.body === "string") {
       try { payload = JSON.parse(options.body); } catch (error) { payload = {}; }
     }
-    return new Promise(function (resolve, reject) {
-      try { resolve(route(method, path, payload)); }
-      catch (error) { reject(error); }
-    });
+    return route(method, path, payload);
   }
 
   function showToast(message) {
@@ -936,27 +1053,17 @@
 
   async function bootstrap() {
     try {
-      var status = await api("/api/bootstrap-status");
-      if (status.needsBootstrap) {
-        authMode = "bootstrap";
+      await initRealtimeSync();
+      var me = await api("/api/me");
+      if (me.authenticated) {
+        await enterApp(me.user);
+      } else {
         authView.hidden = false;
         appView.hidden = true;
-        document.getElementById("authTabs").hidden = true;
-        document.getElementById("fullNameField").hidden = false;
-        document.getElementById("authTitle").textContent = "Создание главного администратора";
-        document.getElementById("authSubtitle").textContent = "Это единственный первый аккаунт с правом управления пользователями";
-        document.getElementById("authSubmit").textContent = "Создать администратора";
-      } else {
-        var me = await api("/api/me");
-        if (me.authenticated) {
-          await enterApp(me.user);
-        } else {
-          authView.hidden = false;
-          appView.hidden = true;
-          showAuth("login");
-        }
+        showAuth("login");
       }
     } catch (error) {
+      authView.hidden = false;
       document.getElementById("authError").textContent = error.message;
     }
   }
@@ -974,10 +1081,8 @@
     var fullName = document.getElementById("authFullName").value.trim();
     try {
       var payload = authMode === "register"
-        ? await api("/api/register", {method:"POST",body:JSON.stringify({username:username,password:password,fullName:fullName,accountType:document.getElementById("accountType").value})})
-        : authMode === "bootstrap"
-          ? await api("/api/bootstrap", {method:"POST",body:JSON.stringify({username:username,password:password,fullName:fullName})})
-          : await api("/api/login", {method:"POST",body:JSON.stringify({username:username,password:password})});
+        ? await api("/api/register", { method: "POST", body: JSON.stringify({ username: username, password: password, fullName: fullName, accountType: document.getElementById("accountType").value }) })
+        : await api("/api/login", { method: "POST", body: JSON.stringify({ username: username, password: password }) });
       if (authMode === "register") {
         authForm.reset();
         showAuth("login");
@@ -993,7 +1098,7 @@
   });
 
   document.getElementById("logoutBtn").addEventListener("click", async function () {
-    await api("/api/logout", {method:"POST",body:"{}"});
+    await api("/api/logout", { method: "POST", body: "{}" });
     location.reload();
   });
 
@@ -1042,14 +1147,13 @@
       if (!appView.hidden) {
         try {
           await loadViolations();
-        } catch (error) {
-          // The next poll will retry; do not replace the active view with an auth error.
-        }
+        } catch (error) {}
       }
     }, 5000);
   }
 
   async function refreshAll() {
+    if (!currentUser) return;
     if (currentUser.role === "tutor") {
       await loadTutorGroups();
       return;
@@ -1094,18 +1198,18 @@
       return;
     }
     list.innerHTML = tutorGroups.map(function (group, index) {
-      return '<button class="tutor-group-card" type="button" data-tutor-group="'+index+'"><span class="tutor-group-name">'+escapeHtml(group.group)+'</span><span class="tutor-group-meta">'+escapeHtml(group.faculty)+' · '+group.studentCount+' '+(language === "uz" ? "talaba" : "студентов")+'</span></button>';
+      return '<button class="tutor-group-card" type="button" data-tutor-group="' + index + '"><span class="tutor-group-name">' + escapeHtml(group.group) + '</span><span class="tutor-group-meta">' + escapeHtml(group.faculty) + ' · ' + group.studentCount + ' ' + (language === "uz" ? "talaba" : "студентов") + '</span></button>';
     }).join("");
   }
 
   async function openTutorGroup(index) {
     var group = tutorGroups[index];
     if (!group) return;
-    var query = "?faculty="+encodeURIComponent(group.faculty)+"&group="+encodeURIComponent(group.group);
-    var payload = await api("/api/tutor/students"+query);
+    var query = "?faculty=" + encodeURIComponent(group.faculty) + "&group=" + encodeURIComponent(group.group);
+    var payload = await api("/api/tutor/students" + query);
     document.getElementById("tutorGroupsPanel").hidden = true;
     document.getElementById("tutorGroupStudentsPanel").hidden = false;
-    document.getElementById("tutorSelectedGroup").textContent = group.group+" · "+group.faculty;
+    document.getElementById("tutorSelectedGroup").textContent = group.group + " · " + group.faculty;
     activeTutorStudents = payload.students;
     renderTutorStudents();
   }
@@ -1115,10 +1219,10 @@
     document.getElementById("tutorStudentRows").innerHTML = tutorStudents.map(function (student) {
       var count = Number(student.violationCount || 0);
       var status = count
-        ? '<span class="violation-status has">'+(language === "uz" ? "Bor (" : "Есть (")+count+')</span>'
-        : '<span class="violation-status none">'+(language === "uz" ? "Yoʻq" : "Нет")+'</span>';
-      var initials = ((student.firstName||"").charAt(0)+(student.lastName||"").charAt(0)).toUpperCase();
-      return '<tr><td><button class="tutor-student-open" type="button" title="Открыть карточку и историю нарушений" aria-label="Открыть карточку студента '+escapeHtml(student.lastName+" "+student.firstName)+'" data-tutor-student="'+escapeHtml(student.id)+'"><span class="person-photo tutor-student-photo">'+escapeHtml(initials)+'</span><span class="person-name">'+escapeHtml(student.lastName+" "+student.firstName)+'</span></button></td><td>'+status+'</td></tr>';
+        ? '<span class="violation-status has">' + (language === "uz" ? "Bor (" : "Есть (") + count + ')</span>'
+        : '<span class="violation-status none">' + (language === "uz" ? "Yoʻq" : "Нет") + '</span>';
+      var initials = ((student.firstName || "").charAt(0) + (student.lastName || "").charAt(0)).toUpperCase();
+      return '<tr><td><button class="tutor-student-open" type="button" title="Открыть карточку и историю нарушений" aria-label="Открыть карточку студента ' + escapeHtml(student.lastName + " " + student.firstName) + '" data-tutor-student="' + escapeHtml(student.id) + '"><span class="person-photo tutor-student-photo">' + escapeHtml(initials) + '</span><span class="person-name">' + escapeHtml(student.lastName + " " + student.firstName) + '</span></button></td><td>' + status + '</td></tr>';
     }).join("");
     document.getElementById("tutorStudentTable").hidden = tutorStudents.length === 0;
     document.getElementById("tutorStudentEmpty").hidden = tutorStudents.length !== 0;
@@ -1134,12 +1238,12 @@
     history.innerHTML = '<div class="violation-empty">Загрузка истории нарушений...</div>';
     modal.hidden = false;
     try {
-      var payload = await api("/api/tutor/students/"+encodeURIComponent(studentId)+"/violations");
+      var payload = await api("/api/tutor/students/" + encodeURIComponent(studentId) + "/violations");
       var student = payload.student;
-      var initials = ((student.firstName||"").charAt(0)+(student.lastName||"").charAt(0)).toUpperCase();
+      var initials = ((student.firstName || "").charAt(0) + (student.lastName || "").charAt(0)).toUpperCase();
       var photo = imageMarkup(student.photo, initials, "Фото студента");
-      profile.innerHTML = '<div class="person-photo tutor-profile-photo">'+photo+'</div><div><div class="person-name">'+escapeHtml(student.lastName+" "+student.firstName)+'</div><div class="person-meta">'+escapeHtml(student.faculty+" · "+student.group)+'</div></div>';
-      document.getElementById("tutorDetailsTitle").textContent = student.lastName+" "+student.firstName;
+      profile.innerHTML = '<div class="person-photo tutor-profile-photo">' + photo + '</div><div><div class="person-name">' + escapeHtml(student.lastName + " " + student.firstName) + '</div><div class="person-meta">' + escapeHtml(student.faculty + " · " + student.group) + '</div></div>';
+      document.getElementById("tutorDetailsTitle").textContent = student.lastName + " " + student.firstName;
       if (!payload.violations.length) {
         history.innerHTML = '<div class="violation-empty">Нарушений у студента нет.</div>';
         return;
@@ -1147,17 +1251,15 @@
       history.innerHTML = payload.violations.map(function (violation) {
         var date = violation.createdAt ? new Date(violation.createdAt).toLocaleString(language === "uz" ? "uz-UZ" : "ru-RU") : "";
         var attachment = "";
-        var attachmentType = violation.attachment && typeof violation.attachment.type === "string"
-          ? violation.attachment.type
-          : "";
+        var attachmentType = violation.attachment && typeof violation.attachment.type === "string" ? violation.attachment.type : "";
         if (violation.attachment && attachmentType.indexOf("image/") === 0) {
-          attachment = '<a class="violation-evidence" href="'+escapeHtml(violation.attachment.data)+'" target="_blank" rel="noopener">'+imageMarkup(violation.attachment.data, "Изображение не поддерживается браузером", "Фото нарушения")+'</a>';
+          attachment = '<a class="violation-evidence" href="' + escapeHtml(violation.attachment.data) + '" target="_blank" rel="noopener">' + imageMarkup(violation.attachment.data, "Изображение не поддерживается браузером", "Фото нарушения") + '</a>';
         } else if (violation.attachment && violation.attachment.data && violation.attachment.name) {
-          attachment = '<a class="violation-attachment" href="'+escapeHtml(violation.attachment.data)+'" download="'+escapeHtml(violation.attachment.name)+'">📎 '+escapeHtml(violation.attachment.name)+'</a>';
+          attachment = '<a class="violation-attachment" href="' + escapeHtml(violation.attachment.data) + '" download="' + escapeHtml(violation.attachment.name) + '">📎 ' + escapeHtml(violation.attachment.name) + '</a>';
         } else if (violation.attachment) {
           attachment = '<div class="violation-date">Вложение недоступно</div>';
         }
-        return '<article class="violation-card"><div class="violation-description">'+escapeHtml(violation.description)+'</div><div class="violation-date">Дата: '+escapeHtml(date)+' · Добавил: '+escapeHtml(violation.reporterName)+'</div>'+attachment+'</article>';
+        return '<article class="violation-card"><div class="violation-description">' + escapeHtml(violation.description) + '</div><div class="violation-date">Дата: ' + escapeHtml(date) + ' · Добавил: ' + escapeHtml(violation.reporterName) + '</div>' + attachment + '</article>';
       }).join("");
     } catch (error) {
       history.innerHTML = "";
@@ -1207,12 +1309,11 @@
     var select = document.getElementById("violationStudent");
     var facultySelect = document.getElementById("violationFaculty");
     var groupSelect = document.getElementById("violationGroup");
-    var faculties = Array.from(new Set(reportableStudents.map(function (student) { return student.faculty; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); });
+    var facNames = Array.from(new Set(reportableStudents.map(function (student) { return student.faculty; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); });
     var selectedFaculty = facultySelect.value;
-    var facultyStillExists = faculties.indexOf(selectedFaculty) !== -1;
-    if (!facultyStillExists) selectedFaculty = "";
-    facultySelect.innerHTML = '<option value="">Выберите факультет</option>'+faculties.map(function (faculty) {
-      return '<option value="'+escapeHtml(faculty)+'">'+escapeHtml(faculty)+'</option>';
+    if (facNames.indexOf(selectedFaculty) === -1) selectedFaculty = "";
+    facultySelect.innerHTML = '<option value="">Выберите факультет</option>' + facNames.map(function (faculty) {
+      return '<option value="' + escapeHtml(faculty) + '">' + escapeHtml(faculty) + '</option>';
     }).join("");
     facultySelect.value = selectedFaculty;
 
@@ -1221,8 +1322,8 @@
       .map(function (student) { return student.group; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); });
     var selectedGroup = groupSelect.value;
     if (groups.indexOf(selectedGroup) === -1) selectedGroup = "";
-    groupSelect.innerHTML = '<option value="">Выберите группу</option>'+groups.map(function (group) {
-      return '<option value="'+escapeHtml(group)+'">'+escapeHtml(group)+'</option>';
+    groupSelect.innerHTML = '<option value="">Выберите группу</option>' + groups.map(function (group) {
+      return '<option value="' + escapeHtml(group) + '">' + escapeHtml(group) + '</option>';
     }).join("");
     groupSelect.value = selectedGroup;
 
@@ -1230,41 +1331,41 @@
       return (!selectedFaculty || student.faculty === selectedFaculty)
         && (!selectedGroup || student.group === selectedGroup);
     });
-    select.innerHTML = '<option value="">Выберите студента</option>'+filtered.map(function (student) {
-      var name = student.lastName+" "+student.firstName;
-      var details = [student.faculty,student.group].filter(Boolean).join(" · ");
-      return '<option value="'+escapeHtml(student.id)+'">'+escapeHtml(name+(details ? " — "+details : ""))+'</option>';
+    select.innerHTML = '<option value="">Выберите студента</option>' + filtered.map(function (student) {
+      var name = student.lastName + " " + student.firstName;
+      var details = [student.faculty, student.group].filter(Boolean).join(" · ");
+      return '<option value="' + escapeHtml(student.id) + '">' + escapeHtml(name + (details ? " — " + details : "")) + '</option>';
     }).join("");
   }
 
   function formatDate(value) {
     var parts = value.split("-");
-    return parts.length === 3 ? parts[2]+"."+parts[1]+"."+parts[0] : value;
+    return parts.length === 3 ? parts[2] + "." + parts[1] + "." + parts[0] : value;
   }
 
   function renderStudents() {
     var query = document.getElementById("searchInput").value.trim().toLowerCase();
     var funding = document.getElementById("fundingFilter").value;
     var filtered = students.filter(function (student) {
-      var text = [student.firstName,student.lastName,student.faculty,student.group].join(" ").toLowerCase();
+      var text = [student.firstName, student.lastName, student.faculty, student.group].join(" ").toLowerCase();
       return (!query || text.indexOf(query) !== -1) && (!funding || student.funding === funding);
     });
-    var labels = {contract:"Контракт","super-contract":"Супер-контракт",grant:"Грант"};
+    var labels = { contract: "Контракт", "super-contract": "Супер-контракт", grant: "Грант" };
     document.getElementById("studentRows").innerHTML = filtered.map(function (student) {
-      var initials = ((student.firstName||"").charAt(0)+(student.lastName||"").charAt(0)).toUpperCase();
+      var initials = ((student.firstName || "").charAt(0) + (student.lastName || "").charAt(0)).toUpperCase();
       var photo = imageMarkup(student.photo, initials, "Фото студента");
       var fundingClass = student.funding === "grant" ? "funding grant" : "funding";
-      var violationCount = Number(student.violationCount || 0);
-      var meta = localizedText(student.gender)+(violationCount
-        ? " · "+(language === "uz" ? "Qoidabuzarliklar: " : "Нарушений: ")+violationCount
+      var vCount = Number(student.violationCount || 0);
+      var meta = localizedText(student.gender) + (vCount
+        ? " · " + (language === "uz" ? "Qoidabuzarliklar: " : "Нарушений: ") + vCount
         : "");
-      return '<tr><td><div class="person-cell"><div class="person-photo">'+photo+'</div><div><div class="person-name">'+escapeHtml(student.lastName+" "+student.firstName)+'</div><div class="person-meta">'+escapeHtml(meta)+'</div></div></div></td><td>'+escapeHtml(student.faculty)+'</td><td>'+escapeHtml(student.group)+'</td><td><span class="'+fundingClass+'">'+escapeHtml(labels[student.funding])+'</span></td><td>'+escapeHtml(formatDate(student.birthDate))+'</td><td><div class="row-actions"><button class="icon-btn" type="button" data-edit="'+escapeHtml(student.id)+'" title="Изменить">✎</button><button class="icon-btn danger" type="button" data-delete="'+escapeHtml(student.id)+'" title="Удалить">×</button></div></td></tr>';
+      return '<tr><td><div class="person-cell"><div class="person-photo">' + photo + '</div><div><div class="person-name">' + escapeHtml(student.lastName + " " + student.firstName) + '</div><div class="person-meta">' + escapeHtml(meta) + '</div></div></div></td><td>' + escapeHtml(student.faculty) + '</td><td>' + escapeHtml(student.group) + '</td><td><span class="' + fundingClass + '">' + escapeHtml(labels[student.funding]) + '</span></td><td>' + escapeHtml(formatDate(student.birthDate)) + '</td><td><div class="row-actions"><button class="icon-btn" type="button" data-edit="' + escapeHtml(student.id) + '" title="Изменить">✎</button><button class="icon-btn danger" type="button" data-delete="' + escapeHtml(student.id) + '" title="Удалить">×</button></div></td></tr>';
     }).join("");
     document.getElementById("studentTable").hidden = filtered.length === 0;
     document.getElementById("emptyState").hidden = filtered.length !== 0;
     document.getElementById("visibleCount").textContent = language === "uz"
-      ? filtered.length+" / "+students.length+" ta yozuv"
-      : filtered.length+" из "+students.length+" записей";
+      ? filtered.length + " / " + students.length + " ta yozuv"
+      : filtered.length + " из " + students.length + " записей";
     document.getElementById("totalCount").textContent = students.length;
     document.getElementById("grantCount").textContent = students.filter(function (student) { return student.funding === "grant"; }).length;
     document.getElementById("contractCount").textContent = students.filter(function (student) { return student.funding !== "grant"; }).length;
@@ -1278,9 +1379,9 @@
     if (editButton) openStudentModal(students.find(function (student) { return student.id === editButton.dataset.edit; }));
     if (deleteButton) {
       var student = students.find(function (item) { return item.id === deleteButton.dataset.delete; });
-      if (student && confirm("Удалить запись студента «"+student.lastName+" "+student.firstName+"»?")) {
+      if (student && confirm("Удалить запись студента «" + student.lastName + " " + student.firstName + "»?")) {
         try {
-          await api("/api/students/"+encodeURIComponent(student.id), {method:"DELETE"});
+          await api("/api/students/" + encodeURIComponent(student.id), { method: "DELETE" });
           await loadStudents();
           showToast("Запись удалена");
         } catch (requestError) { showToast(requestError.message); }
@@ -1292,7 +1393,7 @@
     document.querySelectorAll(".section-tab").forEach(function (button) {
       button.classList.toggle("active", button.dataset.view === viewId);
     });
-    ["studentsView","tutorView","facultiesView","usersView","violationsView"].forEach(function (id) {
+    ["studentsView", "tutorView", "facultiesView", "usersView", "violationsView"].forEach(function (id) {
       document.getElementById(id).hidden = id !== viewId;
     });
   }
@@ -1303,14 +1404,14 @@
   function updateFacultyOptions(selectedFaculty, selectedGroup) {
     var facultySelect = document.getElementById("facultySelect");
     var groupSelect = document.getElementById("groupSelect");
-    facultySelect.innerHTML = '<option value="">Выберите факультет</option>'+faculties.map(function (faculty) {
-      return '<option value="'+escapeHtml(faculty.name)+'">'+escapeHtml(faculty.name)+'</option>';
+    facultySelect.innerHTML = '<option value="">Выберите факультет</option>' + faculties.map(function (faculty) {
+      return '<option value="' + escapeHtml(faculty.name) + '">' + escapeHtml(faculty.name) + '</option>';
     }).join("");
     facultySelect.value = selectedFaculty || "";
     var faculty = faculties.find(function (item) { return item.name === facultySelect.value; });
     var groups = faculty ? faculty.groups : [];
-    groupSelect.innerHTML = '<option value="">Выберите группу</option>'+groups.map(function (group) {
-      return '<option value="'+escapeHtml(group.name)+'">'+escapeHtml(group.name)+'</option>';
+    groupSelect.innerHTML = '<option value="">Выберите группу</option>' + groups.map(function (group) {
+      return '<option value="' + escapeHtml(group.name) + '">' + escapeHtml(group.name) + '</option>';
     }).join("");
     if (selectedGroup) groupSelect.value = selectedGroup;
   }
@@ -1331,7 +1432,7 @@
     document.getElementById("fundingSelect").value = student ? student.funding : "";
     document.getElementById("studentError").textContent = "";
     document.getElementById("photoInput").value = "";
-    setPhotoPreview(photoData, student ? ((student.firstName||"").charAt(0)+(student.lastName||"").charAt(0)).toUpperCase() : "Фото");
+    setPhotoPreview(photoData, student ? ((student.firstName || "").charAt(0) + (student.lastName || "").charAt(0)).toUpperCase() : "Фото");
     document.getElementById("studentModal").hidden = false;
   }
 
@@ -1371,7 +1472,7 @@
     error.textContent = "";
     try {
       photoData = await readStudentPhoto(file);
-      setPhotoPreview(photoData,"Фото");
+      setPhotoPreview(photoData, "Фото");
     } catch (requestError) {
       error.textContent = requestError.message;
       this.value = "";
@@ -1393,15 +1494,15 @@
     }
     list.innerHTML = violations.map(function (violation) {
       var actions = currentUser.role !== "admin" && currentUser.role !== "main_admin" ? "" :
-        '<div class="user-actions"><button class="small-btn" type="button" data-edit-violation="'+escapeHtml(violation.id)+'">Изменить</button><button class="small-btn danger" type="button" data-delete-violation="'+escapeHtml(violation.id)+'">Удалить</button></div>';
+        '<div class="user-actions"><button class="small-btn" type="button" data-edit-violation="' + escapeHtml(violation.id) + '">Изменить</button><button class="small-btn danger" type="button" data-delete-violation="' + escapeHtml(violation.id) + '">Удалить</button></div>';
       var attachment = violation.attachment
-        ? '<a class="violation-attachment" href="'+escapeHtml(violation.attachment.data)+'" download="'+escapeHtml(violation.attachment.name)+'">📎 '+escapeHtml(violation.attachment.name)+'</a>'
+        ? '<a class="violation-attachment" href="' + escapeHtml(violation.attachment.data) + '" download="' + escapeHtml(violation.attachment.name) + '">📎 ' + escapeHtml(violation.attachment.name) + '</a>'
         : "";
       var date = violation.createdAt
         ? new Date(violation.createdAt).toLocaleString(language === "uz" ? "uz-UZ" : "ru-RU")
         : "";
-      var studentDetails = [violation.faculty,violation.group].filter(Boolean).join(" · ");
-      return '<article class="violation-card"><div class="violation-card-head"><div><div class="person-name">'+escapeHtml(violation.studentName)+'</div><div class="person-meta">'+escapeHtml(studentDetails)+'</div></div>'+actions+'</div><div class="violation-description">'+escapeHtml(violation.description)+'</div><div class="violation-date">Сообщил: '+escapeHtml(violation.reporterName)+' · '+escapeHtml(date)+'</div>'+attachment+'</article>';
+      var studentDetails = [violation.faculty, violation.group].filter(Boolean).join(" · ");
+      return '<article class="violation-card"><div class="violation-card-head"><div><div class="person-name">' + escapeHtml(violation.studentName) + '</div><div class="person-meta">' + escapeHtml(studentDetails) + '</div></div>' + actions + '</div><div class="violation-description">' + escapeHtml(violation.description) + '</div><div class="violation-date">Сообщил: ' + escapeHtml(violation.reporterName) + ' · ' + escapeHtml(date) + '</div>' + attachment + '</article>';
     }).join("");
   }
 
@@ -1441,15 +1542,15 @@
       return !query || searchable.indexOf(query) !== -1;
     });
     document.getElementById("adminViolationStudentCount").textContent = language === "uz"
-      ? studentsWithViolations.length+" nafar talaba"
-      : studentsWithViolations.length+" студентов";
+      ? studentsWithViolations.length + " nafar talaba"
+      : studentsWithViolations.length + " студентов";
     document.getElementById("adminViolationStudentsEmpty").hidden = studentsWithViolations.length !== 0;
     list.innerHTML = studentsWithViolations.map(function (student) {
       var count = student.violations.length;
       var countClass = violationCountClass(count);
-      var countLabel = language === "uz" ? count+" ta qoidabuzarlik" : count+" наруш.";
+      var countLabel = language === "uz" ? count + " ta qoidabuzarlik" : count + " наруш.";
       var details = [student.faculty, student.group].filter(Boolean).join(" · ");
-      return '<button class="admin-violation-student" type="button" data-admin-student="'+escapeHtml(student.id)+'"><span class="admin-violation-summary"><span class="person-name">'+escapeHtml(student.name)+'</span><span class="person-meta">'+escapeHtml(details)+'</span></span><span class="violation-count '+countClass+'">'+countLabel+'</span></button>';
+      return '<button class="admin-violation-student" type="button" data-admin-student="' + escapeHtml(student.id) + '"><span class="admin-violation-summary"><span class="person-name">' + escapeHtml(student.name) + '</span><span class="person-meta">' + escapeHtml(details) + '</span></span><span class="violation-count ' + countClass + '">' + countLabel + '</span></button>';
     }).join("");
   }
 
@@ -1458,16 +1559,16 @@
     if (!student) return;
     document.getElementById("adminStudentDetailsTitle").textContent = student.name;
     document.getElementById("adminStudentProfile").innerHTML =
-      '<div><div class="person-name">'+escapeHtml(student.name)+'</div><div class="person-meta">'+escapeHtml([student.faculty,student.group].filter(Boolean).join(" · "))+'</div></div>';
+      '<div><div class="person-name">' + escapeHtml(student.name) + '</div><div class="person-meta">' + escapeHtml([student.faculty, student.group].filter(Boolean).join(" · ")) + '</div></div>';
     document.getElementById("adminStudentViolations").innerHTML = student.violations.map(function (violation) {
       var date = violation.createdAt
         ? new Date(violation.createdAt).toLocaleString(language === "uz" ? "uz-UZ" : "ru-RU")
         : "";
-      var actions = '<div class="user-actions"><button class="small-btn" type="button" data-edit-violation="'+escapeHtml(violation.id)+'">Изменить</button><button class="small-btn danger" type="button" data-delete-violation="'+escapeHtml(violation.id)+'">Удалить</button></div>';
+      var actions = '<div class="user-actions"><button class="small-btn" type="button" data-edit-violation="' + escapeHtml(violation.id) + '">Изменить</button><button class="small-btn danger" type="button" data-delete-violation="' + escapeHtml(violation.id) + '">Удалить</button></div>';
       var attachment = violation.attachment
-        ? '<a class="violation-attachment" href="'+escapeHtml(violation.attachment.data)+'" download="'+escapeHtml(violation.attachment.name)+'">📎 '+escapeHtml(violation.attachment.name)+'</a>'
+        ? '<a class="violation-attachment" href="' + escapeHtml(violation.attachment.data) + '" download="' + escapeHtml(violation.attachment.name) + '">📎 ' + escapeHtml(violation.attachment.name) + '</a>'
         : "";
-      return '<article class="violation-card"><div class="violation-card-head"><div class="violation-description">'+escapeHtml(violation.description)+'</div>'+actions+'</div><div class="violation-date">Сообщил: '+escapeHtml(violation.reporterName)+' · '+escapeHtml(date)+'</div>'+attachment+'</article>';
+      return '<article class="violation-card"><div class="violation-card-head"><div class="violation-description">' + escapeHtml(violation.description) + '</div>' + actions + '</div><div class="violation-date">Сообщил: ' + escapeHtml(violation.reporterName) + ' · ' + escapeHtml(date) + '</div>' + attachment + '</article>';
     }).join("");
     document.getElementById("adminStudentDetailsModal").hidden = false;
   }
@@ -1495,10 +1596,10 @@
     }
     if (deleteButton) {
       var target = violations.find(function (item) { return item.id === deleteButton.dataset.deleteViolation; });
-      if (!target || !confirm("Удалить нарушение студента «"+target.studentName+"»?")) return;
+      if (!target || !confirm("Удалить нарушение студента «" + target.studentName + "»?")) return;
       try {
         var studentId = target.studentId;
-        await api("/api/violations/"+encodeURIComponent(target.id), {method:"DELETE"});
+        await api("/api/violations/" + encodeURIComponent(target.id), { method: "DELETE" });
         await loadViolations();
         if (violations.some(function (item) { return item.studentId === studentId; })) {
           openAdminStudentDetails(studentId);
@@ -1518,7 +1619,7 @@
       element.innerHTML = "";
       return;
     }
-    element.innerHTML = '<a class="violation-attachment" href="'+escapeHtml(currentViolationAttachment.data)+'" download="'+escapeHtml(currentViolationAttachment.name)+'">Текущее вложение: '+escapeHtml(currentViolationAttachment.name)+'</a>';
+    element.innerHTML = '<a class="violation-attachment" href="' + escapeHtml(currentViolationAttachment.data) + '" download="' + escapeHtml(currentViolationAttachment.name) + '">Текущее вложение: ' + escapeHtml(currentViolationAttachment.name) + '</a>';
   }
 
   function resetViolationForm() {
@@ -1553,14 +1654,12 @@
     document.getElementById("violationError").textContent = "";
     showCurrentViolationAttachment();
     setActiveView("violationsView");
-    document.getElementById("violationFormTitle").scrollIntoView({behavior:"smooth",block:"center"});
+    document.getElementById("violationFormTitle").scrollIntoView({ behavior: "smooth", block: "center" });
   }
-
 
   var MAX_IMAGE_BYTES = 20 * 1024 * 1024;
   var MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 
-  // Rasmni brauzer ichida siqadi (localStorage ~5 MB bilan cheklangan).
   function compressImage(dataUrl, maxSide, quality, targetChars) {
     return new Promise(function (resolve, reject) {
       var image = new Image();
@@ -1604,23 +1703,23 @@
     if (file.type) return file.type;
     var extension = file.name.toLowerCase().split(".").pop();
     return {
-      pdf:"application/pdf",
-      doc:"application/msword",
-      docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      jpg:"image/jpeg",
-      jpeg:"image/jpeg",
-      png:"image/png",
-      webp:"image/webp"
+      pdf: "application/pdf",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      webp: "image/webp"
     }[extension] || "";
   }
 
   function readViolationAttachment(file) {
     var type = attachmentType(file);
     return readFileAsDataUrl(file, "Не удалось прочитать вложение.").then(function (data) {
-      if (type.indexOf("image/") !== 0) return {name:file.name,type:type,size:file.size,data:data};
+      if (type.indexOf("image/") !== 0) return { name: file.name, type: type, size: file.size, data: data };
       return compressImage(data, 1920, 0.82, 1200000).then(function (compressed) {
         var name = file.name.replace(/\.[^.]*$/, "") + ".jpg";
-        return {name:name,type:"image/jpeg",size:Math.round(compressed.length*0.75),data:compressed};
+        return { name: name, type: "image/jpeg", size: Math.round(compressed.length * 0.75), data: compressed };
       });
     });
   }
@@ -1628,7 +1727,7 @@
   document.getElementById("violationFile").addEventListener("change", function () {
     var file = this.files[0];
     document.getElementById("violationFileName").textContent = file
-      ? file.name+" (сохранённое вложение будет заменено)"
+      ? file.name + " (сохранённое вложение будет заменено)"
       : editingViolationId ? "Выберите файл, чтобы заменить вложение" : "Файл не выбран (фото до 20 МБ, документы до 2 МБ)";
   });
 
@@ -1664,13 +1763,13 @@
     }
     var wasEditing = Boolean(editingViolationId);
     try {
-      var payload = {studentId:studentId,description:description};
+      var payload = { studentId: studentId, description: description };
       if (file) payload.attachment = await readViolationAttachment(file);
       else if (!editingViolationId) payload.attachment = null;
       if (editingViolationId) {
-        await api("/api/violations/"+encodeURIComponent(editingViolationId), {method:"PUT",body:JSON.stringify(payload)});
+        await api("/api/violations/" + encodeURIComponent(editingViolationId), { method: "PUT", body: JSON.stringify(payload) });
       } else {
-        await api("/api/violations", {method:"POST",body:JSON.stringify(payload)});
+        await api("/api/violations", { method: "POST", body: JSON.stringify(payload) });
       }
       resetViolationForm();
       await Promise.all([loadViolations(), currentUser.role === "qalqon" ? Promise.resolve() : loadStudents()]);
@@ -1689,10 +1788,10 @@
     }
     if (deleteButton) {
       var target = violations.find(function (item) { return item.id === deleteButton.dataset.deleteViolation; });
-      if (!target || !confirm("Удалить нарушение студента «"+target.studentName+"»?")) return;
+      if (!target || !confirm("Удалить нарушение студента «" + target.studentName + "»?")) return;
       try {
-        await api("/api/violations/"+encodeURIComponent(target.id), {method:"DELETE"});
-        await Promise.all([loadViolations(),loadStudents()]);
+        await api("/api/violations/" + encodeURIComponent(target.id), { method: "DELETE" });
+        await Promise.all([loadViolations(), loadStudents()]);
         showToast("Нарушение удалено");
       } catch (requestError) {
         showToast(requestError.message);
@@ -1701,7 +1800,7 @@
   });
 
   function cryptoRandomId() {
-    return crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random();
+    return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random();
   }
 
   document.getElementById("studentForm").addEventListener("submit", async function (event) {
@@ -1710,22 +1809,22 @@
     error.textContent = "";
     var birthDate = document.getElementById("birthDate").value;
     var today = new Date();
-    var todayString = today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+    var todayString = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
     if (birthDate > todayString) { error.textContent = "Дата рождения не может быть в будущем."; return; }
     var student = {
-      firstName:document.getElementById("firstName").value.trim(),
-      lastName:document.getElementById("lastName").value.trim(),
-      birthDate:birthDate,
-      gender:document.getElementById("gender").value,
-      faculty:document.getElementById("facultySelect").value,
-      group:document.getElementById("groupSelect").value,
-      funding:document.getElementById("fundingSelect").value,
-      photo:photoData
+      firstName: document.getElementById("firstName").value.trim(),
+      lastName: document.getElementById("lastName").value.trim(),
+      birthDate: birthDate,
+      gender: document.getElementById("gender").value,
+      faculty: document.getElementById("facultySelect").value,
+      group: document.getElementById("groupSelect").value,
+      funding: document.getElementById("fundingSelect").value,
+      photo: photoData
     };
     if (!student.firstName || !student.lastName || !student.faculty || !student.group || !student.funding) { error.textContent = "Заполните все обязательные поля."; return; }
     try {
-      if (editingId) await api("/api/students/"+encodeURIComponent(editingId), {method:"PUT",body:JSON.stringify(student)});
-      else await api("/api/students", {method:"POST",body:JSON.stringify(student)});
+      if (editingId) await api("/api/students/" + encodeURIComponent(editingId), { method: "PUT", body: JSON.stringify(student) });
+      else await api("/api/students", { method: "POST", body: JSON.stringify(student) });
       closeStudentModal();
       await loadStudents();
       showToast(editingId ? "Данные студента обновлены" : "Студент добавлен");
@@ -1739,11 +1838,11 @@
       return;
     }
     list.innerHTML = faculties.map(function (faculty) {
-      var groups = faculty.groups.length ? faculty.groups.map(function (group) {
-        return '<span class="group-chip">'+escapeHtml(group.name)+'<button class="icon-btn danger" type="button" data-delete-group="'+escapeHtml(group.id)+'" data-faculty="'+escapeHtml(faculty.id)+'">×</button></span>';
+      var groupsHtml = faculty.groups.length ? faculty.groups.map(function (group) {
+        return '<span class="group-chip">' + escapeHtml(group.name) + '<button class="icon-btn danger" type="button" data-delete-group="' + escapeHtml(group.id) + '" data-faculty="' + escapeHtml(faculty.id) + '">×</button></span>';
       }).join("") : '<span style="color:#718096;font-size:11px">Группы не добавлены</span>';
-      var groupCount = language === "uz" ? faculty.groups.length+" ta guruh" : faculty.groups.length+" групп";
-      return '<article class="faculty-card"><div class="faculty-head"><div><div class="faculty-name">'+escapeHtml(faculty.name)+'</div><div class="faculty-count">'+groupCount+'</div></div><div class="faculty-actions"><button class="small-btn" type="button" data-add-group="'+escapeHtml(faculty.id)+'">+ Добавить группу</button><button class="small-btn danger" type="button" data-delete-faculty="'+escapeHtml(faculty.id)+'">Удалить факультет</button></div></div><div class="group-list">'+groups+'</div></article>';
+      var groupCount = language === "uz" ? faculty.groups.length + " ta guruh" : faculty.groups.length + " групп";
+      return '<article class="faculty-card"><div class="faculty-head"><div><div class="faculty-name">' + escapeHtml(faculty.name) + '</div><div class="faculty-count">' + groupCount + '</div></div><div class="faculty-actions"><button class="small-btn" type="button" data-add-group="' + escapeHtml(faculty.id) + '">+ Добавить группу</button><button class="small-btn danger" type="button" data-delete-faculty="' + escapeHtml(faculty.id) + '">Удалить факультет</button></div></div><div class="group-list">' + groupsHtml + '</div></article>';
     }).join("");
   }
 
@@ -1770,11 +1869,11 @@
     if (!name) { error.textContent = "Введите название."; return; }
     try {
       if (structureType === "faculty") {
-        await api("/api/faculties",{method:"POST",body:JSON.stringify({name:name})});
+        await api("/api/faculties", { method: "POST", body: JSON.stringify({ name: name }) });
       } else {
         var faculty = faculties.find(function (item) { return item.id === structureFacultyId; });
-        var groups = faculty.groups.concat([{id:cryptoRandomId(),name:name}]);
-        await api("/api/faculties/"+encodeURIComponent(faculty.id),{method:"PUT",body:JSON.stringify({groups:groups})});
+        var groups = faculty.groups.concat([{ id: cryptoRandomId(), name: name }]);
+        await api("/api/faculties/" + encodeURIComponent(faculty.id), { method: "PUT", body: JSON.stringify({ groups: groups }) });
       }
       closeStructureModal();
       await loadFaculties();
@@ -1787,16 +1886,16 @@
     var addGroup = event.target.closest("[data-add-group]");
     var deleteGroup = event.target.closest("[data-delete-group]");
     var deleteFaculty = event.target.closest("[data-delete-faculty]");
-    if (addGroup) openStructureModal("group",addGroup.dataset.addGroup);
+    if (addGroup) openStructureModal("group", addGroup.dataset.addGroup);
     if (deleteGroup) {
       var faculty = faculties.find(function (item) { return item.id === deleteGroup.dataset.faculty; });
       var group = faculty.groups.find(function (item) { return item.id === deleteGroup.dataset.deleteGroup; });
       var linked = students.some(function (student) { return student.faculty === faculty.name && student.group === group.name; });
       if (linked) { showToast("Нельзя удалить группу: у студентов есть эта группа."); return; }
-      if (confirm("Удалить группу «"+group.name+"»?")) {
+      if (confirm("Удалить группу «" + group.name + "»?")) {
         var groups = faculty.groups.filter(function (item) { return item.id !== group.id; });
-        await api("/api/faculties/"+encodeURIComponent(faculty.id),{method:"PUT",body:JSON.stringify({groups:groups})});
-        var refreshTasks = [loadFaculties(),loadStudents()];
+        await api("/api/faculties/" + encodeURIComponent(faculty.id), { method: "PUT", body: JSON.stringify({ groups: groups }) });
+        var refreshTasks = [loadFaculties(), loadStudents()];
         if (currentUser.role === "main_admin") refreshTasks.push(loadUsers());
         await Promise.all(refreshTasks);
         showToast("Группа удалена");
@@ -1805,7 +1904,7 @@
     if (deleteFaculty) {
       if (!confirm("Удалить факультет и все его группы?")) return;
       try {
-        await api("/api/faculties/"+encodeURIComponent(deleteFaculty.dataset.deleteFaculty),{method:"DELETE"});
+        await api("/api/faculties/" + encodeURIComponent(deleteFaculty.dataset.deleteFaculty), { method: "DELETE" });
         await loadFaculties();
         showToast("Факультет удалён");
       } catch (requestError) { showToast(requestError.message); }
@@ -1814,33 +1913,36 @@
 
   function renderUsers() {
     var list = document.getElementById("usersList");
-    list.innerHTML = users.map(function (user) {
+    var sorted = users.slice().sort(function (a, b) {
+      return (a.active ? 1 : 0) - (b.active ? 1 : 0);
+    });
+    list.innerHTML = sorted.map(function (user) {
       var badgeClass = user.role === "main_admin" ? "role-badge main" : user.role === "admin" ? "role-badge admin" : "role-badge";
       var status = user.active ? "" : ' · <span style="color:#b44141">Ожидает подтверждения</span>';
       var actions = user.role === "main_admin"
-        ? '<button class="small-btn" type="button" data-user-password="'+escapeHtml(user.id)+'">Изменить пароль</button>'
+        ? '<button class="small-btn" type="button" data-user-password="' + escapeHtml(user.id) + '">Изменить пароль</button>'
         : user.role === "admin"
-        ? '<button class="small-btn" type="button" data-user-password="'+escapeHtml(user.id)+'">Изменить пароль</button><button class="small-btn danger" type="button" data-user-revoke="'+escapeHtml(user.id)+'">Отозвать права</button>'
-        : (user.active ? "" : '<button class="small-btn" type="button" data-user-approve="'+escapeHtml(user.id)+'">Подтвердить</button>')+
-          '<button class="small-btn" type="button" data-user-grant="'+escapeHtml(user.id)+'">Выдать права администратора</button><button class="small-btn" type="button" data-user-password="'+escapeHtml(user.id)+'">Изменить пароль</button>';
+        ? '<button class="small-btn" type="button" data-user-password="' + escapeHtml(user.id) + '">Изменить пароль</button><button class="small-btn danger" type="button" data-user-revoke="' + escapeHtml(user.id) + '">Отозвать права</button>'
+        : (user.active ? "" : '<button class="primary-btn" style="min-height:33px;padding:0 12px;font-size:12px;" type="button" data-user-approve="' + escapeHtml(user.id) + '">Подтвердить</button>') +
+          '<button class="small-btn" type="button" data-user-grant="' + escapeHtml(user.id) + '">Выдать права администратора</button><button class="small-btn" type="button" data-user-password="' + escapeHtml(user.id) + '">Изменить пароль</button>';
       var assignment = "";
       if (user.role === "tutor") {
         var assigned = (user.groups || []).map(function (group) {
-          return group.faculty+"\u0000"+group.group;
+          return group.faculty + "\u0000" + group.group;
         });
         var options = faculties.reduce(function (html, faculty) {
-          return html+faculty.groups.map(function (group) {
-            var checked = assigned.indexOf(faculty.name+"\u0000"+group.name) !== -1 ? " checked" : "";
-            return '<label><input type="checkbox" data-assignment-faculty="'+escapeHtml(faculty.name)+'" data-assignment-group="'+escapeHtml(group.name)+'"'+checked+'> '+escapeHtml(faculty.name)+' · '+escapeHtml(group.name)+'</label>';
+          return html + faculty.groups.map(function (group) {
+            var checked = assigned.indexOf(faculty.name + "\u0000" + group.name) !== -1 ? " checked" : "";
+            return '<label><input type="checkbox" data-assignment-faculty="' + escapeHtml(faculty.name) + '" data-assignment-group="' + escapeHtml(group.name) + '"' + checked + '> ' + escapeHtml(faculty.name) + ' · ' + escapeHtml(group.name) + '</label>';
           }).join("");
         }, "");
-        assignment = '<details class="group-assignment"><summary>Группы тьютора ('+(user.groups || []).length+')</summary>'+(options || '<div class="user-meta">Сначала добавьте группы в разделе «Факультеты и группы».</div>')+'<div><button class="small-btn" type="button" data-save-user-groups="'+escapeHtml(user.id)+'">Сохранить группы</button></div></details>';
+        assignment = '<details class="group-assignment"><summary>Группы тьютора (' + (user.groups || []).length + ')</summary>' + (options || '<div class="user-meta">Сначала добавьте группы в разделе «Факультеты и группы».</div>') + '<div><button class="small-btn" type="button" data-save-user-groups="' + escapeHtml(user.id) + '">Сохранить группы</button></div></details>';
       }
-      return '<article class="user-card"><div class="user-head"><div><div class="user-name">'+escapeHtml(user.fullName)+' <span style="color:#718096">('+escapeHtml(user.username)+')</span></div><div class="user-meta"><span class="'+badgeClass+'">'+escapeHtml(roleLabel(user.role))+'</span>'+status+'</div></div><div class="user-actions">'+actions+'</div></div>'+assignment+'</article>';
+      return '<article class="user-card" style="' + (!user.active ? "border-color:#e0a800;" : "") + '"><div class="user-head"><div><div class="user-name">' + escapeHtml(user.fullName) + ' <span style="color:#718096">(' + escapeHtml(user.username) + ')</span></div><div class="user-meta"><span class="' + badgeClass + '">' + escapeHtml(roleLabel(user.role)) + '</span>' + status + '</div></div><div class="user-actions">' + actions + '</div></div>' + assignment + '</article>';
     }).join("");
   }
 
-  function openPasswordModal(userId,title,action) {
+  function openPasswordModal(userId, title, action) {
     passwordUserId = userId;
     passwordAction = action || "password";
     document.getElementById("passwordTitle").textContent = title || "Изменить пароль";
@@ -1849,33 +1951,33 @@
     document.getElementById("passwordModal").hidden = false;
   }
   function closePasswordModal() { document.getElementById("passwordModal").hidden = true; }
-  document.getElementById("closePasswordModal").addEventListener("click",closePasswordModal);
-  document.getElementById("cancelPasswordModal").addEventListener("click",closePasswordModal);
+  document.getElementById("closePasswordModal").addEventListener("click", closePasswordModal);
+  document.getElementById("cancelPasswordModal").addEventListener("click", closePasswordModal);
 
-  document.getElementById("passwordForm").addEventListener("submit",async function (event) {
+  document.getElementById("passwordForm").addEventListener("submit", async function (event) {
     event.preventDefault();
     var password = document.getElementById("newPassword").value;
     try {
       var action = passwordAction;
-      if (action === "grant") await api("/api/admin/users/"+encodeURIComponent(passwordUserId)+"/grant",{method:"PUT",body:JSON.stringify({password:password})});
-      else await api("/api/admin/users/"+encodeURIComponent(passwordUserId)+"/password",{method:"PUT",body:JSON.stringify({password:password})});
+      if (action === "grant") await api("/api/admin/users/" + encodeURIComponent(passwordUserId) + "/grant", { method: "PUT", body: JSON.stringify({ password: password }) });
+      else await api("/api/admin/users/" + encodeURIComponent(passwordUserId) + "/password", { method: "PUT", body: JSON.stringify({ password: password }) });
       closePasswordModal();
       await loadUsers();
       showToast(action === "grant" ? "Права администратора выданы" : "Пароль изменён");
     } catch (requestError) { document.getElementById("passwordError").textContent = requestError.message; }
   });
 
-  document.getElementById("usersList").addEventListener("click",async function (event) {
+  document.getElementById("usersList").addEventListener("click", async function (event) {
     var grant = event.target.closest("[data-user-grant]");
     var password = event.target.closest("[data-user-password]");
     var revoke = event.target.closest("[data-user-revoke]");
     var approve = event.target.closest("[data-user-approve]");
     var saveGroups = event.target.closest("[data-save-user-groups]");
-    if (grant) openPasswordModal(grant.dataset.userGrant,"Выдать права администратора","grant");
-    if (password) openPasswordModal(password.dataset.userPassword,"Изменить пароль","password");
+    if (grant) openPasswordModal(grant.dataset.userGrant, "Выдать права администратора", "grant");
+    if (password) openPasswordModal(password.dataset.userPassword, "Изменить пароль", "password");
     if (approve) {
       try {
-        await api("/api/admin/users/"+encodeURIComponent(approve.dataset.userApprove)+"/approve",{method:"PUT",body:"{}"});
+        await api("/api/admin/users/" + encodeURIComponent(approve.dataset.userApprove) + "/approve", { method: "PUT", body: "{}" });
         await loadUsers();
         showToast("Аккаунт подтверждён");
       } catch (requestError) { showToast(requestError.message); }
@@ -1883,18 +1985,18 @@
     if (saveGroups) {
       var card = saveGroups.closest(".user-card");
       var selectedGroups = Array.prototype.slice.call(card.querySelectorAll("[data-assignment-faculty]:checked")).map(function (checkbox) {
-        return {faculty:checkbox.dataset.assignmentFaculty,group:checkbox.dataset.assignmentGroup};
+        return { faculty: checkbox.dataset.assignmentFaculty, group: checkbox.dataset.assignmentGroup };
       });
       try {
-        await api("/api/admin/users/"+encodeURIComponent(saveGroups.dataset.saveUserGroups)+"/groups",{method:"PUT",body:JSON.stringify({groups:selectedGroups})});
+        await api("/api/admin/users/" + encodeURIComponent(saveGroups.dataset.saveUserGroups) + "/groups", { method: "PUT", body: JSON.stringify({ groups: selectedGroups }) });
         await loadUsers();
         showToast("Группы тьютору назначены");
       } catch (requestError) { showToast(requestError.message); }
     }
     if (revoke) {
       var user = users.find(function (item) { return item.id === revoke.dataset.userRevoke; });
-      if (confirm("Отозвать права администратора у «"+user.fullName+"»?")) {
-        await api("/api/admin/users/"+encodeURIComponent(user.id)+"/revoke",{method:"PUT",body:"{}"});
+      if (confirm("Отозвать права администратора у «" + user.fullName + "»?")) {
+        await api("/api/admin/users/" + encodeURIComponent(user.id) + "/revoke", { method: "PUT", body: "{}" });
         await loadUsers();
         showToast("Права администратора отозваны");
       }
